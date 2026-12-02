@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { callStructured, listModels, type StructuredRequest } from "@/lib/ai/llm";
-import type { CliRun } from "@/lib/ai/cli";
+import { cliBin, type CliRun } from "@/lib/ai/cli";
 import { AiContentError } from "@/lib/ai/errors";
 import { cfgFor } from "./fixtures";
 
@@ -39,7 +41,7 @@ describe("abonnement Claude (Claude Code)", () => {
     expect(r.input).toEqual({ title: "OK" });
     expect(r.truncated).toBe(false);
     const s = seen[0];
-    expect(s.bin).toBe("claude");
+    expect(path.basename(s.bin)).toBe("claude");
     expect(s.input).toBe("Fais la chose.");
     expect(s.system).toContain("Profil : …");
     expect(s.args).toEqual(expect.arrayContaining(["-p", "--tools", "", "--setting-sources", "--strict-mcp-config", "--no-session-persistence"]));
@@ -80,12 +82,30 @@ describe("abonnement ChatGPT (Codex)", () => {
     const r = await callStructured(REQ, cfgFor("codex"), { run });
     expect(r.input).toEqual({ title: "C" });
     const s = seen[0];
-    expect(s.bin).toBe("codex");
+    expect(path.basename(s.bin)).toBe("codex");
     expect(s.args.slice(0, 4)).toEqual(["exec", "--skip-git-repo-check", "--sandbox", "read-only"]);
     expect(s.args).not.toContain("--model"); // « default » : modèle par défaut de Codex
     expect(s.args.at(-1)).toBe("-");
     expect(s.input).toContain("Profil : …");
     expect(s.input).toContain('"required":["title"]');
     expect(s.input.endsWith("Fais la chose.")).toBe(true);
+  });
+});
+
+describe("emplacement de l'outil", () => {
+  it("trouve Claude Code hors du PATH (application lancée avec un PATH minimal), sinon le nom seul", () => {
+    const local = path.join(os.homedir(), ".local", "bin", process.platform === "win32" ? "claude.exe" : "claude");
+    expect(cliBin("claude-code", (p) => p === local)).toBe(local);
+    expect(cliBin("claude-code", () => false)).toBe("claude");
+    if (process.platform !== "win32") expect(cliBin("codex", (p) => p === "/opt/homebrew/bin/codex")).toBe("/opt/homebrew/bin/codex");
+  });
+
+  it("JOBSCOUT_CLAUDE_BIN l'emporte", () => {
+    process.env.JOBSCOUT_CLAUDE_BIN = "/chemin/perso/claude";
+    try {
+      expect(cliBin("claude-code", () => true)).toBe("/chemin/perso/claude");
+    } finally {
+      delete process.env.JOBSCOUT_CLAUDE_BIN;
+    }
   });
 });

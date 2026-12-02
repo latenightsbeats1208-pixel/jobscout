@@ -8,6 +8,7 @@ import type { StructuredRequest, StructuredResult, SystemBlock } from "./llm";
 import { coerceToSchema, extractJsonObject } from "./json-extract";
 import { AiContentError } from "./errors";
 import { PROVIDERS, type ProviderId } from "./providers";
+import { homePath } from "@/lib/paths";
 
 /**
  * Fournisseurs « abonnement » : JobScout lance l'outil officiel en ligne de
@@ -28,17 +29,43 @@ export type CliRun = (
   opts: { cwd: string; timeoutMs: number }
 ) => Promise<{ code: number | null; stdout: string; stderr: string; error?: NodeJS.ErrnoException }>;
 
-/** Commande de l'outil : surchargeable (chemin complet) par JOBSCOUT_CLAUDE_BIN / JOBSCOUT_CODEX_BIN. */
-export function cliBin(provider: ProviderId): string {
+/**
+ * Commande de l'outil : JOBSCOUT_CLAUDE_BIN / JOBSCOUT_CODEX_BIN (chemin complet), sinon les dossiers
+ * d'installation habituels, sinon le nom seul (recherche dans le PATH). Les applications Mac et Windows
+ * démarrent le serveur avec un PATH minimal (/usr/bin:/bin…) où ~/.local/bin ou Homebrew n'apparaissent pas.
+ */
+export function cliBin(provider: ProviderId, exists: (p: string) => boolean = fs.existsSync): string {
   const env = provider === "codex" ? process.env.JOBSCOUT_CODEX_BIN : process.env.JOBSCOUT_CLAUDE_BIN;
-  return env?.trim() || PROVIDERS[provider].baseURL;
+  if (env?.trim()) return env.trim();
+  const name = PROVIDERS[provider].baseURL;
+  const exe = process.platform === "win32" ? `${name}.exe` : name;
+  const candidates = [
+    homePath(".local", "bin", exe),
+    ...(provider === "codex" ? [] : [homePath(".claude", "local", exe)]),
+    ...(process.platform === "win32" ? [] : ["/opt/homebrew/bin", "/usr/local/bin", homePath(".npm-global", "bin")].map((d) => path.join(d, name))),
+  ];
+  return candidates.find((c) => exists(c)) ?? name;
+}
+
+/**
+ * Environnement de l'outil : sans trafic annexe (mises à jour, télémétrie…), soit ~2,5 s gagnées par appel
+ * de Claude Code (mesuré le 02/12/2026) ; Node de JobScout et dossier de l'outil en tête du PATH, pour les
+ * outils installés par npm (#!/usr/bin/env node) quand le PATH est minimal.
+ */
+function cliEnv(bin: string): NodeJS.ProcessEnv {
+  const dirs = [path.dirname(process.execPath), ...(path.isAbsolute(bin) ? [path.dirname(bin)] : [])];
+  return {
+    ...process.env,
+    PATH: [...dirs, process.env.PATH ?? ""].join(path.delimiter),
+    CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1",
+  };
 }
 
 export const runCli: CliRun = (bin, args, input, { cwd, timeoutMs }) =>
   new Promise((resolve) => {
     // shortcut: sous Windows, un outil installé par npm est un .cmd que spawn ne lance pas sans shell ;
     // l'installeur natif de Claude Code (claude.exe) fonctionne. Passer par un shell si des utilisateurs Windows le demandent.
-    const child = spawn(bin, args, { cwd, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    const child = spawn(bin, args, { cwd, env: cliEnv(bin), stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     let stdout = "";
     let stderr = "";
     const timer = setTimeout(() => child.kill("SIGTERM"), timeoutMs);
@@ -81,7 +108,8 @@ function failure(provider: ProviderId, r: Awaited<ReturnType<CliRun>>, detail = 
   if (/usage credits/i.test(text)) {
     return new AiContentError(`Ce modèle demande des crédits d'utilisation en plus de votre abonnement (${label}) — choisissez-en un autre dans Profil › Génération IA.`, 402);
   }
-  if (/log ?in|logged|auth|unauthori[sz]ed|401/i.test(text)) {
+  // Motifs précis : une réponse ordinaire du modèle peut contenir « auteur » ou « login ».
+  if (/not logged in|please (run \/login|log ?in)|log ?in required|unauthori[sz]ed|authentication (failed|required|error)|invalid api key|oauth token/i.test(text)) {
     return new AiContentError(`${label} n'est pas connecté — dans un terminal, tapez ${cmd}, puis réessayez.`, 401);
   }
   if (/usage limit|rate limit|limit reached|quota|429/i.test(text)) {

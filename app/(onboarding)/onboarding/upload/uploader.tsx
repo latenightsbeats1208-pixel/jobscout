@@ -135,7 +135,7 @@ export function CVUploader({
             <p id={hintId} className="text-small text-textSecondary">
               ou cliquez pour sélectionner — PDF, DOCX, TXT ou image, 10 Mo au plus
               {disabled && (
-                <span className="mt-1 block font-medium text-text">Configurez d'abord la génération IA ci-dessus pour débloquer l'import.</span>
+                <span className="mt-1 block font-medium text-text">Choisissez et enregistrez d'abord la génération IA ci-dessus (bouton « Enregistrer ») pour débloquer l'import.</span>
               )}
             </p>
           </>
