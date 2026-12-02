@@ -411,7 +411,13 @@ function ModelSelect({ value, options, onChange }: { value: string; options: str
       {!value && <option value="">Choisir un modèle</option>}
       {all.map((m) => (
         <option key={m} value={m}>
-          {m === "default" ? "default (modèle par défaut de l'outil)" : m}
+          {m === "default"
+            ? "default (modèle par défaut de l'outil)"
+            : /fable/.test(m)
+              ? `${m} (crédits en plus de l'abonnement)`
+              : ["opus", "sonnet", "haiku"].includes(m)
+                ? `${m} (dernière version)`
+                : m}
         </option>
       ))}
     </select>

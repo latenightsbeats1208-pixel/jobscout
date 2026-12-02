@@ -259,7 +259,20 @@ export const PROVIDERS: Record<ProviderId, ProviderPreset> = {
     keyRequired: false,
     local: false,
     models: { writer: "opus", reviewer: "sonnet" },
-    cliModels: ["opus", "sonnet", "haiku"],
+    // Alias (toujours la dernière version) puis versions précises acceptées par un abonnement (essayées le 02/12/2026).
+    // shortcut: liste écrite à la main, Claude Code n'en publie pas ; à compléter à chaque nouvelle famille de modèles.
+    cliModels: [
+      "opus",
+      "sonnet",
+      "haiku",
+      "fable",
+      "claude-opus-5-5",
+      "claude-sonnet-5-5",
+      "claude-haiku-5-5",
+      "claude-fable-5-2",
+      "claude-opus-4-8",
+      "claude-sonnet-5",
+    ],
     structured: "json_schema",
     namedToolChoice: false,
     tokenParam: "max_tokens",

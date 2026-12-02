@@ -58,6 +58,8 @@ describe("abonnement Claude (Claude Code)", () => {
     const { run } = fakeRun(() => ({ code: 1, stdout: JSON.stringify({ is_error: true, result: "Not logged in · Please run /login" }) }));
     await expect(callStructured(REQ, cfgFor("claude-code"), { run })).rejects.toThrow(/n'est pas connecté/);
     await expect(callStructured(REQ, cfgFor("claude-code"), { run })).rejects.toBeInstanceOf(AiContentError);
+    const fable = fakeRun(() => ({ code: 1, stdout: JSON.stringify({ is_error: true, result: "Fable 5.2 requires usage credits. Switch to another model" }) }));
+    await expect(callStructured(REQ, cfgFor("claude-code"), { run: fable.run })).rejects.toThrow(/crédits d'utilisation/);
   });
 
   it("Vérifier : auth status, sans appel au modèle", async () => {

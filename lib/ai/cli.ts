@@ -78,6 +78,9 @@ function failure(provider: ProviderId, r: Awaited<ReturnType<CliRun>>, detail = 
     );
   }
   const text = `${detail} ${r.stderr}`.trim();
+  if (/usage credits/i.test(text)) {
+    return new AiContentError(`Ce modèle demande des crédits d'utilisation en plus de votre abonnement (${label}) — choisissez-en un autre dans Profil › Génération IA.`, 402);
+  }
   if (/log ?in|logged|auth|unauthori[sz]ed|401/i.test(text)) {
     return new AiContentError(`${label} n'est pas connecté — dans un terminal, tapez ${cmd}, puis réessayez.`, 401);
   }
