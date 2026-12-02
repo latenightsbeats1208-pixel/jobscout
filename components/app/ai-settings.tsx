@@ -33,6 +33,16 @@ type LlmStatus = {
   quota: Quota | null;
 };
 
+/** Façon d'accéder à l'IA : choisie avant le fournisseur. */
+type Access = "abonnement" | "cle" | "local";
+const ACCESS: { id: Access; label: string }[] = [
+  { id: "abonnement", label: "Mon abonnement" },
+  { id: "cle", label: "Ma clé API" },
+  { id: "local", label: "Modèle local" },
+];
+const accessOf = (p: ProviderId): Access =>
+  PROVIDERS[p].kind === "cli" ? "abonnement" : PROVIDERS[p].local ? "local" : "cle";
+
 const selectClass =
   "h-10 w-full rounded-md bg-surface border border-border px-3 text-body text-text transition-all duration-150 focus:outline-none focus:border-accent focus:ring-[3px] focus:ring-accent/15 disabled:opacity-40";
 
@@ -83,7 +93,8 @@ export function AiSettings({
       if (!data) return;
       setStatus(data);
       if (data.mode === "byok" || (data.mode === "pack" && data.packAvailable)) setMode(data.mode);
-      const p = data.provider && PROVIDERS[data.provider] ? data.provider : "anthropic";
+      // Rien de configuré : l'abonnement Claude est proposé d'abord (aucune clé à créer).
+      const p = !data.configured ? "claude-code" : data.provider && PROVIDERS[data.provider] ? data.provider : "anthropic";
       setProvider(p);
       loadProvider(p, data);
       onStatusChange?.({ configured: !!data.configured });
@@ -198,16 +209,30 @@ export function AiSettings({
         (Ollama, LM Studio). À configurer dès l'import du CV.
       </p>
 
-      {status?.packAvailable && (
-        <div className="flex flex-wrap gap-2 mb-4">
+      <div className="flex flex-wrap gap-2 mb-4" data-testid="ai-access">
+        {ACCESS.map((a) => (
+          <ModeChip
+            key={a.id}
+            active={mode === "byok" && accessOf(provider) === a.id}
+            onClick={() => {
+              setMode("byok");
+              setError(null);
+              setInfo(null);
+              if (accessOf(provider) === a.id) return;
+              const p = PROVIDER_IDS.find((id) => accessOf(id) === a.id)!;
+              setProvider(p);
+              loadProvider(p, status);
+            }}
+          >
+            {a.label}
+          </ModeChip>
+        ))}
+        {status?.packAvailable && (
           <ModeChip active={mode === "pack"} onClick={() => { setMode("pack"); setError(null); setInfo(null); }}>
             Relais (licence)
           </ModeChip>
-          <ModeChip active={mode === "byok"} onClick={() => { setMode("byok"); setError(null); setInfo(null); }}>
-            Ma propre clé / mon modèle
-          </ModeChip>
-        </div>
-      )}
+        )}
+      </div>
 
       {mode === "pack" ? (
         <>
@@ -230,7 +255,7 @@ export function AiSettings({
       ) : (
         <div className="space-y-3">
           <label className="block">
-            <span className="text-caption text-textSecondary">Fournisseur</span>
+            <span className="text-caption text-textSecondary">{accessOf(provider) === "abonnement" ? "Abonnement" : "Fournisseur"}</span>
             <select
               className={cn(selectClass, "mt-1")}
               value={provider}
@@ -243,7 +268,7 @@ export function AiSettings({
                 setInfo(null);
               }}
             >
-              {PROVIDER_IDS.map((id) => (
+              {PROVIDER_IDS.filter((id) => accessOf(id) === accessOf(provider)).map((id) => (
                 <option key={id} value={id}>
                   {PROVIDERS[id].label}
                 </option>
