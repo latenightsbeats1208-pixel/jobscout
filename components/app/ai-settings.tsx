@@ -33,6 +33,16 @@ type LlmStatus = {
   quota: Quota | null;
 };
 
+/** Façon d'accéder à l'IA : choisie avant le fournisseur. */
+type Access = "abonnement" | "cle" | "local";
+const ACCESS: { id: Access; label: string }[] = [
+  { id: "abonnement", label: "Mon abonnement" },
+  { id: "cle", label: "Ma clé API" },
+  { id: "local", label: "Modèle local" },
+];
+const accessOf = (p: ProviderId): Access =>
+  PROVIDERS[p].kind === "cli" ? "abonnement" : PROVIDERS[p].local ? "local" : "cle";
+
 const selectClass =
   "h-10 w-full rounded-md bg-surface border border-border px-3 text-body text-text transition-all duration-150 focus:outline-none focus:border-accent focus:ring-[3px] focus:ring-accent/15 disabled:opacity-40";
 
@@ -83,7 +93,8 @@ export function AiSettings({
       if (!data) return;
       setStatus(data);
       if (data.mode === "byok" || (data.mode === "pack" && data.packAvailable)) setMode(data.mode);
-      const p = data.provider && PROVIDERS[data.provider] ? data.provider : "anthropic";
+      // Rien de configuré : l'abonnement Claude est proposé d'abord (aucune clé à créer).
+      const p = !data.configured ? "claude-code" : data.provider && PROVIDERS[data.provider] ? data.provider : "anthropic";
       setProvider(p);
       loadProvider(p, data);
       onStatusChange?.({ configured: !!data.configured });
@@ -175,6 +186,8 @@ export function AiSettings({
     return `${PROVIDERS[status.provider]?.label ?? "Clé API"} actif`;
   }, [status]);
   const listId = `ai-models-${provider}`;
+  // Liste déroulante dès que les modèles sont connus (abonnement : d'office ; sinon après « Charger la liste »).
+  const modelOptions = models.length ? models : preset.cliModels ?? [];
 
   return (
     <Card data-testid="ai-settings">
@@ -193,20 +206,35 @@ export function AiSettings({
       <p className="text-small text-textSecondary mb-4">
         L'extraction de CV et la rédaction des documents utilisent un modèle d'IA :{" "}
         {status?.packAvailable ? "le relais configuré pour ce poste, " : ""}votre propre clé chez le
-        fournisseur de votre choix (facturée à l'usage par ce fournisseur) ou un modèle qui tourne sur votre machine
+        fournisseur de votre choix (facturée à l'usage par ce fournisseur), votre abonnement Claude ou ChatGPT
+        (sans clé, via Claude Code ou Codex) ou un modèle qui tourne sur votre machine
         (Ollama, LM Studio). À configurer dès l'import du CV.
       </p>
 
-      {status?.packAvailable && (
-        <div className="flex flex-wrap gap-2 mb-4">
+      <div className="flex flex-wrap gap-2 mb-4" data-testid="ai-access">
+        {ACCESS.map((a) => (
+          <ModeChip
+            key={a.id}
+            active={mode === "byok" && accessOf(provider) === a.id}
+            onClick={() => {
+              setMode("byok");
+              setError(null);
+              setInfo(null);
+              if (accessOf(provider) === a.id) return;
+              const p = PROVIDER_IDS.find((id) => accessOf(id) === a.id)!;
+              setProvider(p);
+              loadProvider(p, status);
+            }}
+          >
+            {a.label}
+          </ModeChip>
+        ))}
+        {status?.packAvailable && (
           <ModeChip active={mode === "pack"} onClick={() => { setMode("pack"); setError(null); setInfo(null); }}>
             Relais (licence)
           </ModeChip>
-          <ModeChip active={mode === "byok"} onClick={() => { setMode("byok"); setError(null); setInfo(null); }}>
-            Ma propre clé / mon modèle
-          </ModeChip>
-        </div>
-      )}
+        )}
+      </div>
 
       {mode === "pack" ? (
         <>
@@ -229,7 +257,7 @@ export function AiSettings({
       ) : (
         <div className="space-y-3">
           <label className="block">
-            <span className="text-caption text-textSecondary">Fournisseur</span>
+            <span className="text-caption text-textSecondary">{accessOf(provider) === "abonnement" ? "Abonnement" : "Fournisseur"}</span>
             <select
               className={cn(selectClass, "mt-1")}
               value={provider}
@@ -242,7 +270,7 @@ export function AiSettings({
                 setInfo(null);
               }}
             >
-              {PROVIDER_IDS.map((id) => (
+              {PROVIDER_IDS.filter((id) => accessOf(id) === accessOf(provider)).map((id) => (
                 <option key={id} value={id}>
                   {PROVIDERS[id].label}
                 </option>
@@ -255,7 +283,7 @@ export function AiSettings({
               <>
                 {" "}
                 <a className="inline-flex items-center gap-0.5 text-accent hover:underline" href={preset.keyUrl} target="_blank" rel="noreferrer">
-                  {preset.local ? "Télécharger" : "Créer une clé"} <ExternalLink className="h-3 w-3" />
+                  {preset.local ? "Télécharger" : preset.kind === "cli" ? "Installer" : "Créer une clé"} <ExternalLink className="h-3 w-3" />
                 </a>
               </>
             )}
@@ -296,11 +324,19 @@ export function AiSettings({
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className="text-caption text-textSecondary">Modèle de rédaction (CV, lettre)</span>
-              <Input className="mt-1" list={listId} value={writer} onChange={(e) => setWriter(e.target.value)} placeholder="nom du modèle" spellCheck={false} />
+              {modelOptions.length ? (
+                <ModelSelect value={writer} options={modelOptions} onChange={setWriter} />
+              ) : (
+                <Input className="mt-1" list={listId} value={writer} onChange={(e) => setWriter(e.target.value)} placeholder="nom du modèle" spellCheck={false} />
+              )}
             </label>
             <label className="block">
               <span className="text-caption text-textSecondary">Modèle de relecture (plus léger)</span>
-              <Input className="mt-1" list={listId} value={reviewer} onChange={(e) => setReviewer(e.target.value)} placeholder="même modèle si vide" spellCheck={false} />
+              {modelOptions.length ? (
+                <ModelSelect value={reviewer} options={modelOptions} onChange={setReviewer} />
+              ) : (
+                <Input className="mt-1" list={listId} value={reviewer} onChange={(e) => setReviewer(e.target.value)} placeholder="même modèle si vide" spellCheck={false} />
+              )}
             </label>
           </div>
           <datalist id={listId}>
@@ -308,7 +344,7 @@ export function AiSettings({
               <option key={m} value={m} />
             ))}
           </datalist>
-          {!preset.local && provider !== "anthropic" && (
+          {!preset.local && provider !== "anthropic" && provider !== "claude-code" && (
             <p className="text-caption text-textSecondary">
               JobScout a été mis au point avec Claude. Avec un autre modèle, la qualité et le coût varient : relisez vos premiers documents.
             </p>
@@ -364,6 +400,27 @@ export function AiSettings({
         </div>
       )}
     </Card>
+  );
+}
+
+/** Liste déroulante de modèles ; garde le modèle enregistré même s'il n'est pas dans la liste. */
+function ModelSelect({ value, options, onChange }: { value: string; options: string[]; onChange: (v: string) => void }) {
+  const all = value && !options.includes(value) ? [value, ...options] : options;
+  return (
+    <select className={cn(selectClass, "mt-1")} value={value} onChange={(e) => onChange(e.target.value)}>
+      {!value && <option value="">Choisir un modèle</option>}
+      {all.map((m) => (
+        <option key={m} value={m}>
+          {m === "default"
+            ? "default (modèle par défaut de l'outil)"
+            : /fable/.test(m)
+              ? `${m} (crédits en plus de l'abonnement)`
+              : ["opus", "sonnet", "haiku"].includes(m)
+                ? `${m} (dernière version)`
+                : m}
+        </option>
+      ))}
+    </select>
   );
 }
 

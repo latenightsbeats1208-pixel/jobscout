@@ -5,6 +5,7 @@ import { PROVIDERS, type ProviderId } from "./providers";
 import { isTimeoutError, networkCode, providerFetch } from "./http";
 import { coerceToSchema, extractJsonObject, parseToolArguments } from "./json-extract";
 import { AiContentError } from "./errors";
+import { callCli, checkCli, type CliRun } from "./cli";
 
 /**
  * Couche commune des appels IA : une seule primitive, `callStructured`, qui
@@ -117,6 +118,7 @@ export type LlmDeps = {
   fetch?: typeof fetch;
   anthropic?: Pick<Anthropic, "messages" | "models">;
   sleep?: (ms: number) => Promise<void>;
+  run?: CliRun;
 };
 
 const blocksOf = (system: string | SystemBlock[]): SystemBlock[] =>
@@ -130,6 +132,7 @@ export async function callStructured(
   if (cfg.mode === "unset") throw new LlmNotConfiguredError();
   const model = cfg.models[req.role];
   if (cfg.kind === "anthropic") return callAnthropic(req, cfg, model, deps);
+  if (cfg.kind === "cli") return callCli(req, cfg, model, deps.run);
   return callOpenAICompatible(req, cfg, model, deps);
 }
 
@@ -409,6 +412,7 @@ export async function listModels(cfg: LlmConfig, deps: LlmDeps = {}): Promise<st
     const page = await client.models.list({ limit: 100 });
     return page.data.map((m) => m.id);
   }
+  if (cfg.kind === "cli") return checkCli(cfg, deps.run);
   const doFetch = deps.fetch ?? providerFetch;
   const url = `${cfg.baseURL.replace(/\/+$/, "")}/models`;
   const controller = new AbortController();

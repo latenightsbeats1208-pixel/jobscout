@@ -15,10 +15,14 @@ describe("catalogue des fournisseurs", () => {
       const p = PROVIDERS[id];
       expect(p.id).toBe(id);
       expect(p.label.length).toBeGreaterThan(2);
-      expect(["anthropic", "openai-compatible"]).toContain(p.kind);
+      expect(["anthropic", "openai-compatible", "cli"]).toContain(p.kind);
       expect(p.tokenHeadroom).toBeGreaterThanOrEqual(1);
       expect(p.timeoutMs).toBeGreaterThanOrEqual(60_000);
-      if (!p.editableBaseURL) {
+      if (p.kind === "cli") {
+        // Abonnement : baseURL = commande de l'outil officiel, aucune clé.
+        expect(["claude", "codex"]).toContain(p.baseURL);
+        expect(p.keyRequired).toBe(false);
+      } else if (!p.editableBaseURL) {
         // Une URL fixe doit être en HTTPS : elle reçoit la clé et le CV.
         expect(p.baseURL.startsWith("https://")).toBe(true);
       }
