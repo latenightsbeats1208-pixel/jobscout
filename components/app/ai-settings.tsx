@@ -193,7 +193,8 @@ export function AiSettings({
       <p className="text-small text-textSecondary mb-4">
         L'extraction de CV et la rédaction des documents utilisent un modèle d'IA :{" "}
         {status?.packAvailable ? "le relais configuré pour ce poste, " : ""}votre propre clé chez le
-        fournisseur de votre choix (facturée à l'usage par ce fournisseur) ou un modèle qui tourne sur votre machine
+        fournisseur de votre choix (facturée à l'usage par ce fournisseur), votre abonnement Claude ou ChatGPT
+        (sans clé, via Claude Code ou Codex) ou un modèle qui tourne sur votre machine
         (Ollama, LM Studio). À configurer dès l'import du CV.
       </p>
 
@@ -255,7 +256,7 @@ export function AiSettings({
               <>
                 {" "}
                 <a className="inline-flex items-center gap-0.5 text-accent hover:underline" href={preset.keyUrl} target="_blank" rel="noreferrer">
-                  {preset.local ? "Télécharger" : "Créer une clé"} <ExternalLink className="h-3 w-3" />
+                  {preset.local ? "Télécharger" : preset.kind === "cli" ? "Installer" : "Créer une clé"} <ExternalLink className="h-3 w-3" />
                 </a>
               </>
             )}
@@ -308,7 +309,7 @@ export function AiSettings({
               <option key={m} value={m} />
             ))}
           </datalist>
-          {!preset.local && provider !== "anthropic" && (
+          {!preset.local && provider !== "anthropic" && provider !== "claude-code" && (
             <p className="text-caption text-textSecondary">
               JobScout a été mis au point avec Claude. Avec un autre modèle, la qualité et le coût varient : relisez vos premiers documents.
             </p>

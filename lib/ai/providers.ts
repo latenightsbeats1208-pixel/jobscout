@@ -14,7 +14,7 @@
  * Ce fichier ne dépend pas du serveur : il est aussi importé par l'interface.
  */
 
-export type ProviderKind = "anthropic" | "openai-compatible";
+export type ProviderKind = "anthropic" | "openai-compatible" | "cli";
 
 export type ProviderId =
   | "anthropic"
@@ -26,7 +26,9 @@ export type ProviderId =
   | "openrouter"
   | "ollama"
   | "lmstudio"
-  | "custom";
+  | "custom"
+  | "claude-code"
+  | "codex";
 
 export type ProviderPreset = {
   id: ProviderId;
@@ -60,6 +62,8 @@ export type ProviderPreset = {
   keyPlaceholder: string;
   keyUrl: string | null;
   help: string;
+  /** Fournisseur « abonnement » (kind « cli ») : modèles proposés par « Charger la liste ». */
+  cliModels?: string[];
 };
 
 export const PROVIDERS: Record<ProviderId, ProviderPreset> = {
@@ -244,6 +248,45 @@ export const PROVIDERS: Record<ProviderId, ProviderPreset> = {
     keyPlaceholder: "Clé (si le serveur en demande une)",
     keyUrl: null,
     help: "Tout serveur au format OpenAI Chat Completions (vLLM, llama.cpp, LocalAI, passerelle d'entreprise…). Indiquez l'URL qui précède /chat/completions.",
+  },
+  // Abonnements : JobScout lance l'outil officiel déjà connecté (lib/ai/cli.ts) ; baseURL = commande.
+  "claude-code": {
+    id: "claude-code",
+    label: "Abonnement Claude (Claude Code)",
+    kind: "cli",
+    baseURL: "claude",
+    editableBaseURL: false,
+    keyRequired: false,
+    local: false,
+    models: { writer: "opus", reviewer: "sonnet" },
+    cliModels: ["opus", "sonnet", "haiku"],
+    structured: "json_schema",
+    namedToolChoice: false,
+    tokenParam: "max_tokens",
+    tokenHeadroom: 1,
+    timeoutMs: 600_000,
+    keyPlaceholder: "(aucune clé)",
+    keyUrl: "https://code.claude.com/docs/fr/setup",
+    help: "Sans clé API : utilise votre abonnement Claude (Pro ou Max) via Claude Code, installé et connecté sur cet ordinateur (dans un terminal : claude, puis /login). Les dossiers sont décomptés des limites de votre abonnement.",
+  },
+  codex: {
+    id: "codex",
+    label: "Abonnement ChatGPT (Codex)",
+    kind: "cli",
+    baseURL: "codex",
+    editableBaseURL: false,
+    keyRequired: false,
+    local: false,
+    models: { writer: "default", reviewer: "default" },
+    cliModels: ["default"],
+    structured: "json_schema",
+    namedToolChoice: false,
+    tokenParam: "max_tokens",
+    tokenHeadroom: 1,
+    timeoutMs: 600_000,
+    keyPlaceholder: "(aucune clé)",
+    keyUrl: "https://developers.openai.com/codex/cli",
+    help: "Sans clé API : utilise votre abonnement ChatGPT (Plus, Pro…) via Codex CLI, installé et connecté sur cet ordinateur (dans un terminal : codex login). « default » = le modèle par défaut de Codex. Les dossiers sont décomptés des limites de votre abonnement.",
   },
 };
 

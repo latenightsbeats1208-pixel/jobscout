@@ -49,6 +49,8 @@ L'app démarre sur http://127.0.0.1:3000 (écoute limitée à la machine locale,
 | DeepSeek | https://platform.deepseek.com/api_keys | très économique ; mode « thinking » coupé (requis pour l'appel d'outil forcé) |
 | Groq, OpenRouter | console du fournisseur | Groq : offre gratuite très limitée (≈ 8 000 jetons/min) ; OpenRouter : une clé pour des centaines de modèles |
 | Ollama, LM Studio | aucune clé | 100 % local et gratuit ; qualité selon le modèle (par exemple `gemma4:12b`, `qwen3.5:9b`, `ministral-3:14b`) ; réponse contrainte par le schéma JSON, ces serveurs ne sachant pas forcer un appel d'outil |
+| Abonnement Claude (Claude Code) | aucune clé | abonnement Pro ou Max : JobScout lance [Claude Code](https://code.claude.com/docs/fr/setup) installé et connecté sur la machine (`claude`, puis `/login`) ; décompté des limites de l'abonnement |
+| Abonnement ChatGPT (Codex) | aucune clé | abonnement ChatGPT : JobScout lance [Codex CLI](https://developers.openai.com/codex/cli) installé et connecté (`codex login`) ; décompté des limites de l'abonnement |
 | Autre | selon le serveur | tout serveur au format OpenAI Chat Completions (URL de base à indiquer) |
 
 « Charger la liste » propose les modèles disponibles chez le fournisseur, « Vérifier » teste la connexion. Les clés restent dans la base locale, enregistrées en clair (non chiffrées) : protégez l'accès à votre ordinateur. Une adresse de serveur doit être en `https://`, sauf serveur sur la machine même (`http://127.0.0.1…`). Mode développement : une `ANTHROPIC_API_KEY` dans `.env` sert de repli si rien n'est configuré.
