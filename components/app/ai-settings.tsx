@@ -186,6 +186,8 @@ export function AiSettings({
     return `${PROVIDERS[status.provider]?.label ?? "Clé API"} actif`;
   }, [status]);
   const listId = `ai-models-${provider}`;
+  // Liste déroulante dès que les modèles sont connus (abonnement : d'office ; sinon après « Charger la liste »).
+  const modelOptions = models.length ? models : preset.cliModels ?? [];
 
   return (
     <Card data-testid="ai-settings">
@@ -322,11 +324,19 @@ export function AiSettings({
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block">
               <span className="text-caption text-textSecondary">Modèle de rédaction (CV, lettre)</span>
-              <Input className="mt-1" list={listId} value={writer} onChange={(e) => setWriter(e.target.value)} placeholder="nom du modèle" spellCheck={false} />
+              {modelOptions.length ? (
+                <ModelSelect value={writer} options={modelOptions} onChange={setWriter} />
+              ) : (
+                <Input className="mt-1" list={listId} value={writer} onChange={(e) => setWriter(e.target.value)} placeholder="nom du modèle" spellCheck={false} />
+              )}
             </label>
             <label className="block">
               <span className="text-caption text-textSecondary">Modèle de relecture (plus léger)</span>
-              <Input className="mt-1" list={listId} value={reviewer} onChange={(e) => setReviewer(e.target.value)} placeholder="même modèle si vide" spellCheck={false} />
+              {modelOptions.length ? (
+                <ModelSelect value={reviewer} options={modelOptions} onChange={setReviewer} />
+              ) : (
+                <Input className="mt-1" list={listId} value={reviewer} onChange={(e) => setReviewer(e.target.value)} placeholder="même modèle si vide" spellCheck={false} />
+              )}
             </label>
           </div>
           <datalist id={listId}>
@@ -390,6 +400,21 @@ export function AiSettings({
         </div>
       )}
     </Card>
+  );
+}
+
+/** Liste déroulante de modèles ; garde le modèle enregistré même s'il n'est pas dans la liste. */
+function ModelSelect({ value, options, onChange }: { value: string; options: string[]; onChange: (v: string) => void }) {
+  const all = value && !options.includes(value) ? [value, ...options] : options;
+  return (
+    <select className={cn(selectClass, "mt-1")} value={value} onChange={(e) => onChange(e.target.value)}>
+      {!value && <option value="">Choisir un modèle</option>}
+      {all.map((m) => (
+        <option key={m} value={m}>
+          {m === "default" ? "default (modèle par défaut de l'outil)" : m}
+        </option>
+      ))}
+    </select>
   );
 }
 
