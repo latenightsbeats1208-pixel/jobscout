@@ -73,7 +73,7 @@ Le mode étudiant s'activera à partir du profil (contrat recherché : stage). S
 
 Les lots 0 à 5 et 7a forment la version utilisable pour postuler. Le détail de chaque lot (tâches, tests, critères d'acceptation, décisions) est suivi dans [`docs/PLAN-DE-TRAVAIL.md`](docs/PLAN-DE-TRAVAIL.md).
 
-Déjà amélioré au lot 0, pour tous les utilisateurs : score local des offres environ 35 % plus rapide (résultats identiques), « Ouvrir le dossier » ouvre le dossier de l'offre, et le serveur ne s'arrête plus si l'explorateur de fichiers est absent.
+Déjà amélioré au lot 0, pour tous les utilisateurs : score local des offres environ 35 % plus rapide (résultats identiques), « Ouvrir le dossier » ouvre le dossier de l'offre, et le serveur ne s'arrête plus si l'explorateur de fichiers est absent. Pour France Travail sans identifiants d'API : chaque offre garde sa propre description (auparavant, celle d'une autre annonce), toutes les pages de résultats sont lues (et plus seulement les 20 premières offres), et la date de publication est enregistrée. Sans identifiants, la description se limite toutefois à l'extrait affiché dans les résultats, d'environ 200 caractères.
 
 ## Ce qui ne change pas
 
