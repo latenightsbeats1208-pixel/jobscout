@@ -37,51 +37,59 @@ function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function containsTerm(text: string, term: string): boolean {
-  const t = normalize(term).trim();
-  if (t.length < 2) return false;
-  const re = new RegExp(`(^|[^a-z0-9+#])${escapeRegex(t)}(?=$|[^a-z0-9+#])`, "g");
-  return re.test(text);
+// Expressions compilées une fois par terme (compétences et secteurs du profil, en
+// nombre borné) : un scan ou un rescore les réutilise pour chaque offre.
+// Sans drapeau « g » : `test` ne garde alors aucun état (lastIndex) entre deux appels.
+const termRegexCache = new Map<string, RegExp | null>();
+
+function termRegex(term: string): RegExp | null {
+  let re = termRegexCache.get(term);
+  if (re === undefined) {
+    const t = normalize(term).trim();
+    re = t.length < 2 ? null : new RegExp(`(^|[^a-z0-9+#])${escapeRegex(t)}(?=$|[^a-z0-9+#])`);
+    termRegexCache.set(term, re);
+  }
+  return re;
 }
 
+function containsTerm(text: string, term: string): boolean {
+  return termRegex(term)?.test(text) ?? false;
+}
+
+/** `titleNorm` et `descNorm` : textes déjà passés par `normalize` (une fois par offre). */
 function scoreSector(
   sectors: string[],
-  title: string,
-  description: string
+  titleNorm: string,
+  descNorm: string
 ): { score: number; matched: string[] } {
   if (!sectors.length) return { score: 50, matched: [] };
-  const titleNorm = normalize(title);
-  const descNorm = normalize(description);
   const matched: string[] = [];
   let total = 0;
+  let hasTitleMatch = false;
 
   for (const sector of sectors) {
     const tokens = tokenize(sector);
     if (!tokens.length) continue;
-    const inTitle = tokens.some((t) => containsTerm(titleNorm, t));
-    const inDesc = tokens.some((t) => containsTerm(descNorm, t));
-    if (inTitle) {
+    if (tokens.some((t) => containsTerm(titleNorm, t))) {
       total += 1.0;
       matched.push(sector);
-    } else if (inDesc) {
+      hasTitleMatch = true;
+    } else if (tokens.some((t) => containsTerm(descNorm, t))) {
       total += 0.6;
       matched.push(sector);
     }
   }
-  const best = sectors.length === 0 ? 0 : (total / sectors.length) * 100;
-  const hasTitleMatch = matched.some((s) =>
-    tokenize(s).some((t) => containsTerm(titleNorm, t))
-  );
+  const best = (total / sectors.length) * 100;
   const score = Math.round(Math.min(100, hasTitleMatch ? Math.max(best, 70) : best));
   return { score, matched };
 }
 
+/** `descNorm` : description déjà passée par `normalize`. */
 function scoreSkills(
   profile: ProfileFull,
-  description: string
+  descNorm: string
 ): { score: number; matched: string[]; anchoredMatched: string[] } {
   if (!profile.skills.length) return { score: 30, matched: [], anchoredMatched: [] };
-  const descNorm = normalize(description);
 
   const anchoredSkills = profile.skills.filter((s) => s.evidence_experience_ids.length > 0);
   const listedSkills = profile.skills.filter((s) => s.evidence_experience_ids.length === 0);
@@ -265,8 +273,9 @@ export function scoreOffreLocal(
   profile: ProfileFull,
   offre: ScoringInput
 ): ScoreResult {
-  const sector = scoreSector(profile.sectors, offre.title, offre.description_text);
-  const skills = scoreSkills(profile, offre.description_text);
+  const descNorm = normalize(offre.description_text);
+  const sector = scoreSector(profile.sectors, normalize(offre.title), descNorm);
+  const skills = scoreSkills(profile, descNorm);
   const country = scoreCountry(profile.target_countries, offre.country);
   const language = scoreLanguage(profile.languages, offre.title, offre.description_text);
   const contract = scoreContract(profile.preferred_contracts, offre);

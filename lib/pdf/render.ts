@@ -74,6 +74,9 @@ function trimSentence(s: string, level: number): string {
   return (lastSpace > 60 ? cut.slice(0, lastSpace) : cut).trim() + "…";
 }
 
+/** Élément attendu par `renderToBuffer` : nos composants renvoient bien un `<Document>`. */
+type PdfRoot = Parameters<typeof renderToBuffer>[0];
+
 /**
  * Renders CV to PDF, retrying with progressively shrunk content if it exceeds 1 page.
  * Returns BOTH the buffer AND the final cv data used (so DOCX can use the same content).
@@ -82,22 +85,18 @@ export async function fitCVToOnePage(
   cv: GeneratedCV,
   language: DocLang = "fr"
 ): Promise<{ pdf: Buffer; cv: GeneratedCV }> {
+  const render = (c: GeneratedCV) =>
+    renderToBuffer(React.createElement(CVDocument, { cv: c, language }) as unknown as PdfRoot);
   let current = cv;
   for (let level = 0; level < 4; level++) {
-    const buf = await renderToBuffer(React.createElement(CVDocument, { cv: current, language }) as any);
+    const buf = await render(current);
     const pages = await pdfPageCount(buf);
     if (pages <= 1) return { pdf: buf, cv: current };
     current = shrinkCV(current, level + 1);
   }
   // Last resort
   const final = shrinkCV(current, 4);
-  const buf = await renderToBuffer(React.createElement(CVDocument, { cv: final, language }) as any);
-  return { pdf: buf, cv: final };
-}
-
-export async function renderCVPdf(cv: GeneratedCV, language: DocLang = "fr"): Promise<Buffer> {
-  const { pdf } = await fitCVToOnePage(cv, language);
-  return pdf;
+  return { pdf: await render(final), cv: final };
 }
 
 // =============================================================
@@ -124,39 +123,25 @@ export async function fitLMToOnePage(args: {
   lm: GeneratedLM;
   language?: DocLang;
 }): Promise<{ pdf: Buffer; lm: GeneratedLM }> {
-  let current = args.lm;
-  for (let level = 0; level < 4; level++) {
-    const buf = await renderToBuffer(
+  const recipient = { company: args.company, location: args.companyLocation ?? null };
+  const language = args.language ?? "fr";
+  const render = (lm: GeneratedLM) =>
+    renderToBuffer(
       React.createElement(LMDocument, {
         identity: args.identity,
-        recipient: { company: args.company, location: args.companyLocation ?? null },
-        object: current.object,
-        body_paragraphs: current.body_paragraphs,
-        language: args.language ?? "fr",
-      }) as any
+        recipient,
+        object: lm.object,
+        body_paragraphs: lm.body_paragraphs,
+        language,
+      }) as unknown as PdfRoot
     );
+  let current = args.lm;
+  for (let level = 0; level < 4; level++) {
+    const buf = await render(current);
     const pages = await pdfPageCount(buf);
     if (pages <= 1) return { pdf: buf, lm: current };
     current = shrinkLM(current, level + 1);
   }
   const final = shrinkLM(current, 4);
-  const buf = await renderToBuffer(
-    React.createElement(LMDocument, {
-      identity: args.identity,
-      recipient: { company: args.company, location: args.companyLocation ?? null },
-      object: final.object,
-      body_paragraphs: final.body_paragraphs,
-      language: args.language ?? "fr",
-    }) as any
-  );
-  return { pdf: buf, lm: final };
-}
-
-export async function renderLMPdf(args: {
-  identity: GeneratedCV["identity"];
-  company: string;
-  lm: GeneratedLM;
-}): Promise<Buffer> {
-  const { pdf } = await fitLMToOnePage(args);
-  return pdf;
+  return { pdf: await render(final), lm: final };
 }

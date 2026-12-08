@@ -23,6 +23,11 @@ next-env.d.ts
 # Données de l'utilisateur et bases SQLite, quel que soit leur dossier
 /data/
 /demo-profiles/
+
+# Fork « stage » : cahier des charges et captures d'audit contenant des
+# informations personnelles. Ils restent sur le poste, jamais dans le dépôt.
+/README-STAGE.md
+/docs/audit/*.png
 *.db
 *.db-*
 *.sqlite

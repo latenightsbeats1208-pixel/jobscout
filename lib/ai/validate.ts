@@ -22,17 +22,6 @@ function normalize(s: string): string {
     .trim();
 }
 
-/** Tolerant equality — handles small variations like "Société Générale" vs "Societe Generale". */
-function looselyEquals(a: string | null | undefined, b: string | null | undefined): boolean {
-  if (!a || !b) return false;
-  return normalize(a) === normalize(b);
-}
-
-/** Tolerant inclusion — "Acme Industries" contains "Acme". */
-function looselyContains(haystack: string, needle: string): boolean {
-  return normalize(haystack).includes(normalize(needle));
-}
-
 export type ValidationReport = {
   warnings: string[];
   stripped: {
@@ -80,6 +69,10 @@ export function validateCVAgainstProfile(
     if (edu.school) knownCompanies.add(normalize(edu.school));
   }
 
+  // Listes figées une fois : parcourues pour chaque expérience et chaque compétence du CV.
+  const knownCompanyList = [...knownCompanies];
+  const knownSkillList = [...knownSkills];
+
   // ---- 1. Experiences : drop any whose company is not in the profile ------
   const validExperiences = cv.sections.experiences.filter((e) => {
     if (!e.company) {
@@ -89,13 +82,10 @@ export function validateCVAgainstProfile(
       );
       return true;
     }
-    const isKnown =
-      knownCompanies.has(normalize(e.company)) ||
-      // Tolerate "Company X" included in "Company X SAS"
-      [...knownCompanies].some(
-        (k) =>
-          looselyContains(e.company!, k) || looselyContains(k, e.company!)
-      );
+    // Inclusion tolérante dans les deux sens : « Company X » ⊂ « Company X SAS »
+    // (l'égalité exacte en est un cas particulier). Les noms connus sont déjà normalisés.
+    const company = normalize(e.company);
+    const isKnown = knownCompanyList.some((k) => company.includes(k) || k.includes(company));
     if (!isKnown) {
       report.warnings.push(
         `Expérience ignorée (entreprise inconnue): "${e.title}" chez "${e.company}"`
@@ -126,7 +116,7 @@ export function validateCVAgainstProfile(
   // jamais l'union du profil entier, qui laisserait passer « Gestion de
   // données » à partir de « Gestion de projet » + « Analyse de données ».
   const tokensOf = (v: string) => normalize(v).split(/[^a-z0-9+#.]+/).filter((t) => t.length >= 3);
-  const knownTokenSets = [...knownSkills].map((k) => new Set(tokensOf(k)));
+  const knownTokenSets = knownSkillList.map((k) => new Set(tokensOf(k)));
   // Nom d'outil ou de marque, invariant d'une langue à l'autre : chiffre,
   // capitale interne (« PowerBI », « HubSpot », « SEO »), point ou +/# (« Node.js », « C++ »).
   // Un mot seul n'est PAS un signal : « Negotiation », « Accounting » sont génériques.
@@ -141,7 +131,7 @@ export function validateCVAgainstProfile(
     const n = normalize(s);
     if (knownSkills.has(n)) return true;
     // Tolerate sub-string match for compound skills ("React Native" vs "React")
-    const partial = [...knownSkills].some(
+    const partial = knownSkillList.some(
       (k) => k.length >= 3 && (n.includes(k) || k.includes(n))
     );
     if (partial) return true;
@@ -177,8 +167,8 @@ export function validateCVAgainstProfile(
 /**
  * Light-weight validation for the cover letter — paragraphs are free-form
  * prose, so we cannot strip aggressively without breaking the narrative.
- * We just flag any company mention (capitalized 1-3 word sequence at start
- * of sentence) that isn't a known profile entity, so callers can log it.
+ * We just flag a company mention introduced by « chez », « au sein de » or
+ * « dans » that isn't a known profile entity, so callers can log it.
  */
 export function validateLMAgainstProfile(
   lm: { object: string; body_paragraphs: string[] },
@@ -193,18 +183,20 @@ export function validateLMAgainstProfile(
     if (edu.school) knownEntities.add(normalize(edu.school));
   }
 
-  // Pattern: "chez X" / "Chez X" / "à X" — common LM constructs
+  // Repère « chez X », « au sein de X », « dans X » en minuscules. ATTENTION : l'expression
+  // est sensible à la casse et `\b` ne fonctionne pas devant « à » : « Chez X, » en début
+  // de phrase (la forme imposée par le prompt) et « à X » ne sont PAS détectés
+  // (docs/PLAN-DE-TRAVAIL.md, C16 ; test tests/stage/caracterisation-validate).
   const companyMentionRe =
     /\b(?:chez|à|au sein de|au sein d'|dans)\s+([A-ZÉÈÊÀÂÔÎÛÇ][\wÉÈÊÀÂÔÎÛÇéèêàâôîûç&.'\- ]{2,30}?)(?=[,.!?:;]|$|\s+(?:et|où|qui|que|j'|je))/g;
+  const knownList = [...knownEntities];
 
   for (const para of lm.body_paragraphs) {
     let m: RegExpExecArray | null;
     while ((m = companyMentionRe.exec(para)) !== null) {
       const candidate = normalize(m[1]);
       if (!candidate) continue;
-      const known = [...knownEntities].some(
-        (k) => candidate.includes(k) || k.includes(candidate)
-      );
+      const known = knownList.some((k) => candidate.includes(k) || k.includes(candidate));
       if (!known) {
         warnings.push(`LM mentionne "${m[1].trim()}" — non vérifié dans le profil`);
       }

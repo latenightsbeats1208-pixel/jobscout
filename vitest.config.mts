@@ -5,6 +5,9 @@ import { defineConfig } from "vitest/config";
 const root = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
+  // Fork « stage » : tsconfig garde le JSX tel quel pour Next.js ; on le transforme
+  // ici pour pouvoir tester les gabarits react-pdf (tests/stage/caracterisation-rendu).
+  oxc: { jsx: { runtime: "automatic" } },
   resolve: {
     alias: {
       "@": root,

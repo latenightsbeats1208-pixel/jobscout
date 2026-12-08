@@ -1,163 +1,149 @@
-# JobScout
+# JobScout — version étudiante (stage)
 
-Trouvez des offres d'emploi grâce à un scan multi-plateformes, triez-les avec un score calculé sur votre vrai profil, et générez pour chacune un CV et une lettre de motivation d'une page (compatibles ATS), sans jamais inventer une compétence que vous n'avez pas.
+Une version de [JobScout](https://github.com/latenightsbeats1208-pixel/jobscout) adaptée aux **étudiants qui cherchent un stage** (BUT, licence, master, école d'ingénieur), avec des **projets** plutôt qu'un long parcours salarié.
 
-Tout tourne sur votre machine : base SQLite locale, serveur limité à `127.0.0.1`, aucun compte à créer. Seuls sortent les recherches envoyées aux sites d'offres pendant un scan et, si vous utilisez une IA en ligne, les textes transmis au fournisseur que vous avez choisi, plus quelques requêtes techniques ([détail](CONFIDENTIALITE.md)).
+JobScout trouve des offres, les trie avec un score calculé sur votre vrai profil et génère pour chacune un CV et une lettre de motivation d'une page, en PDF et en Word, **sans jamais inventer une compétence que vous n'avez pas**. Tout tourne sur votre ordinateur.
 
-> Site et guide de démarrage : **https://latenightsbeats1208-pixel.github.io/jobscout/** · [Installation](INSTALL.md) · [Installation sur Mac](INSTALL-MAC.md) · [Guide de l'IA](GUIDE-IA.md) · [Conditions d'utilisation](CGU.md) · [Confidentialité](CONFIDENTIALITE.md)
->
-> **En vidéo**, moins de 2 minutes chacune : [1. Installation](https://youtu.be/cIh4PSmPlKE) · [2. Mise en place](https://youtu.be/gOMQkcsD6LA) · [3. Utilisation](https://youtu.be/45uLxsWXXLQ)
+> **État : en cours de développement.** La base de travail (lot 0) est en place. Les fonctions propres aux étudiants arrivent lot par lot (voir la [feuille de route](#feuille-de-route)) : en attendant, l'application se comporte comme JobScout 3.4.18, dont elle est issue.
 
-## Stack
+---
 
-- **Next.js 15** (App Router) + **React 19** + **TypeScript** + **Tailwind**
-- **IA au choix** — Anthropic Claude (référence : Opus 4.8 pour la rédaction, Sonnet 5 pour la relecture), OpenAI, Google Gemini, Mistral, DeepSeek, Groq, OpenRouter, Ollama et LM Studio en local, ou tout serveur compatible OpenAI. Deux modèles par fournisseur : un de **rédaction** (extraction du CV, CV, lettre, message V.I.E) et un de **relecture** (relecture, traduction anglaise, réparation ciblée de la lettre). Couche commune : `lib/ai/llm.ts` ; catalogue : `lib/ai/providers.ts`.
-- **Tests** : Vitest (`npm test`) et intégration continue GitHub Actions (types, tests, build sur Windows, Linux et macOS à puce Apple avec Node 22, 24 et 26, et sur Mac Intel avec Node 24 ; sur les deux types de Mac, le parcours du [guide Mac](INSTALL-MAC.md) depuis le code source est rejoué : `npm ci`, démarrage, moteur LinkedIn installé puis lancé, lanceur). L'application Mac est construite puis recettée sur macOS 15 et 26, puce Apple et Intel, à chaque branche `verif/**` et à chaque version (`.github/workflows/installeur-mac.yml`, voir « [Paquet Mac](#paquet-mac) »)
-- **SQLite** intégré (`node:sqlite`, WAL) + fichiers locaux
-- **Scraping** : `fetch` + parsing DOM (`jsdom`) + JSON-LD `JobPosting` ; Playwright uniquement pour LinkedIn
-- **@react-pdf/renderer** + **docx** pour les documents générés ; **xlsx** pour l'import/export des candidatures
+## Sommaire
+
+- [Pourquoi une version étudiante ?](#pourquoi-une-version-étudiante-)
+- [Ce que la version étudiante change](#ce-que-la-version-étudiante-change)
+- [Feuille de route](#feuille-de-route)
+- [Ce qui ne change pas](#ce-qui-ne-change-pas)
+- [L'application en bref](#lapplication-en-bref)
+- [Installation](#installation)
+- [Développement et tests](#développement-et-tests)
+- [Confidentialité](#confidentialité)
+- [Licence et crédits](#licence-et-crédits)
+
+---
+
+## Pourquoi une version étudiante ?
+
+JobScout a d'abord été pensé pour des jeunes diplômés et des cadres qui ont déjà un parcours salarié. Pour un étudiant en recherche de stage, plusieurs choses ne vont pas :
+
+| Pour un étudiant | Dans la version d'origine |
+|---|---|
+| Ses **projets** (académiques, personnels, hackathons) sont sa meilleure preuve | Le profil n'a pas de projets ; le CV en affiche **un seul**, et c'est le premier supprimé quand la page déborde |
+| La **formation** et les **projets** passent en premier | Ordre imposé : expérience, projet, formation |
+| Le recruteur veut lire tout de suite **le stage recherché** (durée, date de début) | Aucune ligne « stage recherché », ni dans le CV ni dans la lettre |
+| Un CV d'étudiant est court | La page reste **à moitié vide** (texte en 9 pt, mesuré : 49 % de la page remplie) |
+| Les liens GitHub et portfolio comptent | Liens **non cliquables**, en PDF comme en Word |
+| La lettre parle de la **période de stage** et de la **convention** | Rien sur le stage ; objet figé « Candidature au poste de… » |
+| Il faut viser **les stages, près de chez soi** | Recherche par secteur et par pays ; les stages sont noyés parmi les CDI |
+| Beaucoup d'offres viennent de la **plateforme de l'école**, d'un forum, d'un mail | Impossible d'ajouter une offre à la main |
+| Une bonne part des stages se trouve en **candidature spontanée** | Une lettre suppose toujours une annonce |
+| Il faut **relancer** et suivre les conventions | Statuts de suivi limités, pas de relance |
+
+Les rendus « avant » de la version d'origine, sur un profil d'étudiant fictif, sont dans [`docs/audit/`](docs/audit/) ([CV en PDF](docs/audit/avant-cv.pdf), [CV en Word](docs/audit/avant-cv.docx), [lettre en PDF](docs/audit/avant-lettre.pdf), [lettre en Word](docs/audit/avant-lettre.docx)).
+
+## Ce que la version étudiante change
+
+Ce qui est prévu ; l'avancement est dans la [feuille de route](#feuille-de-route).
+
+- **Profil étudiant** : des **projets** (contexte, rôle, technologies, liens, domaine), les certifications, des puces pour la formation, et un bloc **« recherche de stage »** : durée, date de début au plus tôt, établissement qui signe la convention, ville et rayon, domaines visés.
+- **CV étudiant** : formation, puis 2 à 4 projets choisis selon l'offre, puis expérience ; ligne « stage recherché » écrite par le code (jamais par l'IA) ; compétences groupées (langages, frameworks, bases de données, outils).
+- **Nouveau gabarit** : police intégrée, couleur d'accent, liens cliquables, page remplie entre 75 et 100 %, sans phrase coupée ni « … », PDF et Word identiques. L'ancien gabarit reste disponible.
+- **Lettre étudiante** : elle cite les projets mis en avant par le CV, parle de la période de stage et de la convention, suit la mise en page française (destinataire et date à droite) et reprend l'en-tête du CV.
+- **Recherche ciblée** : mots-clés par domaine (web, mobile, jeu vidéo, data…), ville et rayon, stages seulement ; **compatibilité du stage** affichée dans le score (durée, niveau demandé, date de début, gratification).
+- **Ajout d'une offre à la main** (texte collé, adresse facultative) et **candidatures spontanées** (liste d'entreprises cibles, lettre sans annonce).
+- **Suivi** : statuts d'étudiant (à envoyer, relancée, test technique, convention en cours…), date de relance, historique, contacts, source de chaque candidature, objectif hebdomadaire.
+
+Le mode étudiant s'activera à partir du profil (contrat recherché : stage). Sans lui, JobScout gardera son comportement d'origine.
+
+## Feuille de route
+
+| Lot | Contenu | État |
+|---|---|---|
+| 0 | Référence « avant », 110 tests qui figent le comportement actuel, rendu de référence sans IA, nettoyage | Fait (vérifications réelles en cours) |
+| 1 | Modèle de données : projets, certifications, bloc « recherche de stage », liens GitHub et vidéo | À venir |
+| 2a | Éditeur de profil : sections Projets et Recherche de stage | À venir |
+| 3 | Génération du CV en mode étudiant, anti-invention étendue aux projets | À venir |
+| 4 | Nouveau gabarit CV, PDF et Word | À venir |
+| 5 | Lettre étudiante | À venir |
+| 7a | Ajout d'une offre à la main | À venir |
+| 6 | Recherche ciblée et compatibilité du stage | À venir |
+| 7b | Candidatures spontanées | À venir |
+| 8 | Suivi et relances | À venir |
+| 2b | Extraction des projets depuis un CV importé | À venir |
+
+Les lots 0 à 5 et 7a forment la version utilisable pour postuler. Le détail de chaque lot (tâches, tests, critères d'acceptation, décisions) est suivi dans [`docs/PLAN-DE-TRAVAIL.md`](docs/PLAN-DE-TRAVAIL.md).
+
+Déjà amélioré au lot 0, pour tous les utilisateurs : score local des offres environ 35 % plus rapide (résultats identiques), « Ouvrir le dossier » ouvre le dossier de l'offre, et le serveur ne s'arrête plus si l'explorateur de fichiers est absent.
+
+## Ce qui ne change pas
+
+- **Zéro invention.** Les entreprises et compétences absentes du profil sont retirées du CV après génération, et les prompts interdisent d'ajouter un chiffre, un outil ou un résultat que le profil ne contient pas. La version étudiante étend ce contrôle aux projets ; elle ne l'affaiblit jamais.
+- **Tout reste local** : base SQLite sur votre machine, serveur limité à `127.0.0.1`, aucune télémétrie.
+- **PDF et Word** pour chaque document, toujours modifiés ensemble.
+- **Respect des sites d'offres** : seule France Travail est cochée par défaut ; les autres sources interdisent l'extraction automatisée dans leurs conditions ([CGU](CGU.md), sections 5 et 6). **Pas de candidature automatique.**
+
+## L'application en bref
+
+Ce que fait JobScout aujourd'hui (version d'origine 3.4.18) :
+
+- **Scan des offres** : France Travail (par défaut), et, si vous les activez vous-même, Welcome to the Jungle, HelloWork, Talent.com et LinkedIn.
+- **Score local, gratuit et expliqué** : secteur, compétences (une compétence prouvée par une expérience compte davantage), pays, contrat, langue ; détail affiché pour chaque offre, sans appel à l'IA.
+- **Filtre par distance** autour de votre ville, calculé sur votre machine.
+- **Import du CV** (PDF, Word, image) et création du profil par l'IA, avec score de confiance.
+- **Génération** d'un CV et d'une lettre d'une page, en français ou en anglais selon l'offre, avec relecture automatique (orthographe, typographie, affirmations non étayées).
+- **Suivi des candidatures**, échéances, import et export Excel.
+- **IA au choix** : Anthropic Claude (référence), OpenAI, Google Gemini, Mistral, DeepSeek, Groq, OpenRouter, ou un modèle local gratuit avec Ollama ou LM Studio. Avec Claude, le projet d'origine annonce environ 0,12 à 0,20 $ par dossier (CV + lettre).
+
+Stack : Next.js 15, React 19, TypeScript, Tailwind, SQLite (`node:sqlite`), `@react-pdf/renderer` et `docx`, Vitest.
 
 ## Installation
 
-> **Première installation ? Suivez le [guide pas à pas](INSTALL.md)** : prérequis, durée de chaque étape (mesurée), messages normaux, ordinateur à laisser allumé ou non, problèmes fréquents.
->
-> **Sur Mac ? Téléchargez l'[application JobScout pour Mac](https://github.com/latenightsbeats1208-pixel/jobscout/releases/latest/download/JobScout-Mac.dmg)** (`JobScout-Mac.dmg`, un seul fichier pour les Mac à puce Apple et Intel, macOS 11 ou plus récent), puis glissez JobScout dans Applications : ni Terminal ni Node.js à installer. Le [guide Mac](INSTALL-MAC.md) décrit pas à pas le premier lancement (macOS demande une autorisation, une fois par version), puis l'autre méthode : depuis le code source, avec les gestes du Mac (Terminal, installeur de Node.js, lanceur à double-cliquer).
->
-> En vidéo : [installation](https://youtu.be/cIh4PSmPlKE) · [mise en place](https://youtu.be/gOMQkcsD6LA) · [utilisation](https://youtu.be/45uLxsWXXLQ). Elles ont été tournées sous Windows ; sur Mac, [le guide Mac dit ce qui s'y applique](INSTALL-MAC.md#les-tutoriels-vidéo-sur-mac).
->
-> En résumé (repères établis sous Windows) : **environ 10 à 20 minutes au total avec les réglages par défaut (jusqu'à 35 si vous activez d'autres sources), dont 10 à 15 devant l'écran**. `npm ci` prend environ 1 minute ; le premier scan dure 1 à 3 minutes avec France Travail seule, 10 à 20 minutes avec toutes les sources. Pendant ce temps, l'ordinateur doit rester allumé (hors veille), le terminal ouvert.
-
-Requiert **Node ≥ 22.13** (module `node:sqlite` sans drapeau expérimental ; Node 24 convient). Au démarrage, Node affiche `ExperimentalWarning: SQLite is an experimental feature` : c'est normal et sans effet.
+Prérequis : **Node.js 22.13 ou plus récent** (Node 24 convient).
 
 ```bash
-git clone https://github.com/latenightsbeats1208-pixel/jobscout.git
+git clone https://github.com/Vozow/jobscout.git
 cd jobscout
 npm ci
 npm run dev
 ```
 
-L'app démarre sur http://127.0.0.1:3000 (écoute limitée à la machine locale, rien n'est exposé au réseau). Sous Windows, `scripts/Start-JobScout.ps1` lance le serveur de développement et ouvre le navigateur. Sur Mac, `npm run shortcut:mac` (après `npm ci`) crée un lanceur `JobScout.command` dans le dossier du projet, avec une copie sur le Bureau : un double-clic ouvre le Terminal, démarre JobScout avec `caffeinate -i` (pas de mise en veille automatique tant qu'il tourne) et ouvre http://127.0.0.1:3000 dès qu'il répond ([guide Mac](INSTALL-MAC.md)).
+L'application s'ouvre sur http://127.0.0.1:3000. Au premier lancement, l'onboarding lit votre CV avec l'IA choisie : configurez-la en suivant le [guide de l'IA](GUIDE-IA.md).
 
-**IA à configurer dès l'inscription** : l'onboarding lit votre CV avec un modèle d'IA pour créer le profil. Pas à pas, pour une clé payante ou une IA gratuite en local (Ollama, LM Studio) : [guide de l'IA](GUIDE-IA.md). Dans l'écran « Génération IA », choisissez votre fournisseur et collez votre clé :
+Guides détaillés du projet d'origine, valables ici : [installation pas à pas](INSTALL.md) (remplacez l'adresse du dépôt par celle ci-dessus), [installation sur Mac](INSTALL-MAC.md), [guide de l'IA](GUIDE-IA.md).
 
-| Fournisseur | Clé | Remarque |
-|---|---|---|
-| Anthropic (Claude) | https://platform.claude.com | référence de JobScout, meilleure fidélité au profil ; les modèles récents qui refusent l'appel d'outil forcé (Opus 5.5, Sonnet 5.5) passent d'eux-mêmes en mode « auto » |
-| OpenAI | https://platform.openai.com/api-keys | GPT-6 Sol / Luna, raisonnement coupé (requis pour les réponses structurées en Chat Completions) |
-| Google Gemini | https://aistudio.google.com/apikey | offre gratuite limitée |
-| Mistral | https://console.mistral.ai/api-keys | fournisseur européen |
-| DeepSeek | https://platform.deepseek.com/api_keys | très économique ; mode « thinking » coupé (requis pour l'appel d'outil forcé) |
-| Groq, OpenRouter | console du fournisseur | Groq : offre gratuite très limitée (≈ 8 000 jetons/min) ; OpenRouter : une clé pour des centaines de modèles |
-| Ollama, LM Studio | aucune clé | 100 % local et gratuit ; qualité selon le modèle (par exemple `gemma4:12b`, `qwen3.5:9b`, `ministral-3:14b`) ; réponse contrainte par le schéma JSON, ces serveurs ne sachant pas forcer un appel d'outil |
-| Autre | selon le serveur | tout serveur au format OpenAI Chat Completions (URL de base à indiquer) |
+Les installeurs du projet d'origine (Windows, et [l'application Mac `JobScout-Mac.dmg`](https://github.com/latenightsbeats1208-pixel/jobscout/releases/latest/download/JobScout-Mac.dmg)) contiennent la **version d'origine**, pas la version étudiante : pour celle-ci, installez depuis le code source.
 
-« Charger la liste » propose les modèles disponibles chez le fournisseur, « Vérifier » teste la connexion. Les clés restent dans la base locale, enregistrées en clair (non chiffrées) : protégez l'accès à votre ordinateur. Une adresse de serveur doit être en `https://`, sauf serveur sur la machine même (`http://127.0.0.1…`). Mode développement : une `ANTHROPIC_API_KEY` dans `.env` sert de repli si rien n'est configuré.
+**Mettre à jour** : arrêtez JobScout (`Ctrl + C`), puis `git pull` et `npm ci`.
 
-**LinkedIn (optionnel)** : c'est la seule source qui a besoin d'un navigateur Chromium. Cochez-la dans Profil › Recherche › Sources : l'encadré « Moteur LinkedIn requis » apparaît, cliquez « Installer le moteur LinkedIn » (~100 Mo à télécharger, ~265 Mo sur le disque). En ligne de commande : `npm run playwright:install`.
-
-**Mises à jour** : arrêtez JobScout (`Ctrl + C`), puis `git pull` et `npm ci`. Avec l'application Mac : [à chaque nouvelle version](INSTALL-MAC.md#à-chaque-nouvelle-version).
-
-**Messages npm normaux** : `npm warn deprecated node-domexception`, « packages are looking for funding », et, avec npm récent, le script d'installation de `tesseract.js` ignoré (il n'affiche qu'un appel aux dons). `npm audit --omit=dev`, qui ne regarde que ce qui tourne réellement, doit afficher `found 0 vulnerabilities` (le PostCSS embarqué par Next.js est forcé en version corrigée via `overrides`). `npm audit` complet signale des failles dans des outils de développement (Tailwind CSS et ses dépendances), sans effet sur l'application. **Ne lancez jamais `npm audit fix --force`** : il installerait Tailwind CSS 4, incompatible.
-
-## Paquet Windows
-
-`npm run package` produit `installer/output/JobScout_Setup_v<version>.exe` : un installeur autonome (Node 22 LTS embarqué, aucune dépendance sur la machine cible), avec launcher natif, données sous `%LOCALAPPDATA%\JobScout` et contrôle anti-fuite de données personnelles bloquant. Voir [`installer/README.md`](installer/README.md).
-
-**Windows uniquement** : la commande a besoin d'Inno Setup 6 (`ISCC.exe`) et embarque un Node pour Windows (`win-x64`). Sur Mac ou Linux, elle échoue après la compilation de Next.js. Le paquet Mac a sa propre chaîne, décrite ci-dessous.
-
-## Paquet Mac
-
-`JobScout-Mac.dmg` contient `JobScout.app`, une application universelle (puce Apple et Intel, macOS 11 ou plus récent) : Node 22 LTS embarqué (les deux binaires officiels, empreintes vérifiées, réunis en un seul), un lanceur natif en Swift (fenêtre d'état, menu JobScout, arrêt de tout le serveur à la fermeture), données sous `~/Library/Application Support/JobScout` et le même contrôle anti-fuite bloquant que le paquet Windows. Il est construit et recetté par GitHub Actions (`.github/workflows/installeur-mac.yml`) : construction sur macOS 15, recette du même fichier sur macOS 15 et 26, puce Apple et Intel. Un tag `v*` posé sur un commit de `main` crée une Release **en brouillon**, publiée ensuite à la main après un essai sur un vrai Mac. Sur un Mac, avec les outils de développement en ligne de commande d'Apple : `node installer/mac/build-mac.mjs`, puis `node installer/mac/make-dmg.mjs` (sorties dans `installer/output/mac/`).
-
-Signature : ad hoc par défaut, d'où l'autorisation que macOS demande au premier lancement de chaque version ([guide Mac](INSTALL-MAC.md#premier-lancement--autoriser-jobscout-une-fois-par-version)). La signature Developer ID et la notarisation d'Apple sont prêtes : elles s'activent avec cinq secrets du dépôt. Voir [`installer/mac/README.md`](installer/mac/README.md).
-
-## Sources de scan
-
-| Source | Méthode | Périmètre | Par défaut |
-|--------|---------|-----------|------------|
-| France Travail | API officielle si `FT_CLIENT_ID` / `FT_CLIENT_SECRET` sont définis (https://francetravail.io), sinon HTML SSR | France | cochée |
-| Welcome to the Jungle | Index de recherche Algolia du site, avec la clé de recherche de son interface (lecture seule, aucune page HTML) | International (filtré par pays cibles) | à activer vous-même |
-| HelloWork | HTML SSR + JSON-LD | France | à activer vous-même |
-| Talent.com | HTML SSR multi-domaines + JSON-LD | France, Belgique, Suisse, Luxembourg, Canada, USA, Maroc, Tunisie, Sénégal | à activer vous-même |
-| LinkedIn | Playwright (pages publiques « guest ») | International (tous pays cibles) | à activer vous-même, moteur à installer |
-| APEC | — | France (cadres) | **suspendue** : le site bloque désormais les requêtes automatiques |
-| Civiweb (V.I.E) | — | International | **suspendue** : Business France exige désormais une authentification que JobScout ne gère pas |
-
-**Avant d'activer une source, lisez les [conditions d'utilisation](CGU.md) (sections 5 et 6)** : les conditions de Welcome to the Jungle, HelloWork, Talent.com et LinkedIn interdisent l'extraction automatisée. C'est pourquoi, depuis la 3.4.13, seule France Travail est cochée d'office. Chaque source s'active ou se désactive dans Profil › Recherche › Sources (ou à l'étape Préférences de l'onboarding). Une source suspendue n'est jamais interrogée, même si elle est restée cochée dans un ancien profil. Une source hors périmètre géographique (ex. HelloWork quand le profil ne cible pas la France) est automatiquement sautée. La disponibilité des sources dépend des sites tiers (anti-bot, changements d'API) ; une source en échec est signalée dans le journal du scan.
-
-WTTJ est interrogée avec la clé de recherche (lecture seule) qu'utilise l'interface du site. Si elle cesse de fonctionner, décochez la source.
-
-## Scoring des offres (local, déterministe, gratuit)
-
-`lib/scoring/local.ts` — critères exposés dans le détail de chaque offre :
-
-- **Secteur** (30 %) — titre et description comparés aux secteurs cibles du profil
-- **Compétences** (50 %) — une compétence ancrée dans une expérience pèse davantage qu'une compétence simplement listée
-- **Pays** (20 %) — 100 si le pays de l'offre fait partie des pays cibles, 0 sinon ; neutre si l'offre n'a pas de pays ou si aucun pays cible n'est déclaré
-- **Contrat** (±10) — selon les contrats recherchés du profil (`preferred_contracts`, par défaut CDI et CDD) : +10 si le contrat de l'offre en fait partie, neutre s'il est inconnu, −6 s'il est identifié mais non recherché
-- **Bonus Langue** (jusqu'à +8) — +8 si l'offre est rédigée dans une langue maîtrisée (B2+) ; +2,4 si elle n'est pas en anglais mais que l'utilisateur maîtrise l'anglais
-- **Bonus Durée V.I.E** (jusqu'à +5, V.I.E uniquement) — +5 pour 12–24 mois, +3 pour 6–11 mois
-
-Aucun appel IA : instantané et illimité. Re-scoring global : `POST /api/offres/rescore` (après modification du profil).
-
-## Filtre par distance (local)
-
-Page Offres › « Définir ma ville » : choisissez votre ville de référence par son nom ou son code postal. La ville de votre profil est proposée, jamais enregistrée sans clic. Le menu « Toutes distances » garde ensuite les offres de votre ville ou situées jusqu'à 5, 10, 20, 30, 50, 100 ou 200 km, avec le nombre d'offres de chaque rayon, croisé avec les autres filtres. Le tri « Plus proches » classe la liste par distance, et chaque offre comme sa fiche affiche la sienne.
-
-- **À vol d'oiseau**, depuis le centre de la commune, arrondie (au kilomètre sous 100 km) ; le filtre compare la distance affichée.
-- **Lieu approximatif** (connu au seul département, ou commune devinée parmi des homonymes) : distance précédée de « ≈ », lieu compris affiché.
-- **Offres en France sans ville précise** (télétravail, région seule) : hors rayon par défaut, « Les inclure » les ajoute. Une offre à l'étranger sans ville n'entre jamais dans un rayon.
-- **Calcul local** : communes françaises et villes du monde sont embarquées dans `lib/geo/data` (`lib/geo`) ; rien n'est envoyé hors de l'ordinateur, aucune carte n'est chargée. Seul le code de la commune choisie est enregistré dans la base locale. Reconstruire la base : `node scripts/build-geo.mjs <dossier des sources>` (sources et adresses de téléchargement en tête du script).
-
-## Extraction du CV
-
-Cascade selon le type de fichier : PDF (`pdf-parse` ou `pdfjs-dist` multi-colonnes, meilleur retenu), DOCX (`mammoth`), image (`tesseract.js` FR+EN), TXT. Les modèles de reconnaissance d'image (FR, EN) sont téléchargés une fois depuis `cdn.jsdelivr.net`, puis gardés dans le sous-dossier `ocr` du dossier de données (jamais dans le dossier de l'application). Puis extraction structurée par le fournisseur d'IA choisi (appel d'outil forcé, ou réponse JSON contrainte selon le fournisseur), validation Zod, score de confiance et **garde-fou anti-hallucination** (suppression des entreprises et compétences non ancrées dans le profil).
-
-## Génération de documents
-
-`data/documents/…` — CV et lettre en PDF **et** DOCX, avec une boucle de rétrécissement qui garantit une page A4. Langue détectée par offre (français, ou anglais si l'annonce est en anglais). Relecture automatique : orthographe, affirmations non étayées par le profil. Message court (V.I.E) réservé aux offres V.I.E.
-
-Coût : avec Claude (Anthropic), environ 0,12 à 0,20 $ par dossier (CV + lettre, relecture comprise) aux tarifs actuels, selon la longueur du profil et de l'offre. Avec un autre fournisseur, le coût suit ses tarifs ; en local (Ollama, LM Studio), il est nul. Le nombre de jetons de chaque appel est écrit dans le journal du serveur (`[llm] …`).
-
-**Qualité selon le modèle** : les garde-fous anti-invention (validation contre le profil, limites de mise en page) s'appliquent quel que soit le modèle. Mais JobScout a été mis au point avec Claude : avec un autre modèle, relisez vos premiers documents. Si un modèle renvoie une réponse mal formée, JobScout tente un repli (mode JSON, extraction tolérante) avant d'afficher une erreur qui invite à choisir un modèle plus capable.
-
-## Sécurité
-
-- Serveur limité à `127.0.0.1` ; l'API refuse les requêtes venant d'un autre site ou d'un hôte non local (`middleware.ts`)
-- Clés IA stockées en clair dans la base locale, jamais renvoyées au navigateur (seuls les 4 derniers caractères sont affichés)
-- Aucune télémétrie : JobScout n'envoie rien à son éditeur, et les scripts de lancement (`npm run dev`, `npm run build`) coupent celle de Next.js (`scripts/next.mjs`) — voir [Confidentialité](CONFIDENTIALITE.md)
-- Whitelist de colonnes sur la mise à jour des candidatures (anti mass-assignment)
-- Bornage des chemins d'écriture du dossier documents ; ouverture de dossier restreinte au dossier configuré
-- Descriptions d'offres assainies (DOMPurify) ; `rel="noopener noreferrer"` sur tous les liens sortants
-
-## Modes IA
-
-JobScout est gratuit (licence MIT), sans compte ni abonnement. Modes IA (`lib/ai/client.ts`) : `byok` (votre clé ou votre modèle local, fournisseur au choix) ; `unset` (rien de configuré : l'onboarding reste bloqué à l'import du CV). Le code contient aussi un mode `pack` (relais défini par `JOBSCOUT_PROXY_URL`) : il est inactif dans cette version, aucun relais n'étant configuré.
-
-## Tests
+## Développement et tests
 
 ```bash
-npm test            # tests automatiques (Vitest) : couche IA, fournisseurs, configuration, génération de bout en bout
 npm run typecheck   # vérification des types
+npm test            # tous les tests automatiques
 ```
 
-Les tests n'utilisent ni clé ni réseau : un faux serveur compatible OpenAI rejoue la génération complète (prompts, validation anti-invention, relecture). GitHub Actions les lance à chaque push et pull request (`.github/workflows/ci.yml`).
+Aucun test n'utilise de clé ni n'appelle une vraie API : la génération est rejouée contre un faux serveur local. Les tests propres à la version étudiante sont dans [`tests/stage/`](tests/stage/) : profil d'étudiant **fictif**, tests de caractérisation (marqués `[Cx]` ou `[Wxx]` quand ils figent un défaut que la feuille de route corrige), outils de mesure des PDF.
 
-Test réel optionnel avec votre propre fournisseur (appels facturés par lui, quelques centimes) :
+Rendu de référence sans IA (CV et lettre du profil fictif, en PDF et Word, avec les mesures de page) :
 
-```bash
-JOBSCOUT_LIVE=1 JOBSCOUT_LIVE_PROVIDER=openai JOBSCOUT_LIVE_KEY=sk-... npx vitest run tests/live
+```powershell
+npx vitest run --config vitest.stage-render.config.mts
 ```
 
-## Licence
+Les fichiers sont écrits dans `data/stage-renders/avant/` (dossier ignoré par git). Pour un autre nom de dossier : `$env:STAGE_RENDER_LABEL = "lot-4"` avant la commande.
 
-MIT — voir [`LICENSE`](LICENSE). Les marques des sites scannés appartiennent à leurs propriétaires ; JobScout n'est affilié à aucun d'eux.
+Façon de travailler : un lot à la fois, une branche par lot (`stage/lot-N-…`), `npm run typecheck` et `npm test` verts avant chaque commit, et une passe de fin d'étape (optimiser, refactorer, tester, nettoyer, relire). Les corrections du projet d'origine se récupèrent avec `git fetch upstream && git merge upstream/main`, après avoir déclaré une fois le dépôt d'origine : `git remote add upstream https://github.com/latenightsbeats1208-pixel/jobscout.git`.
 
-Composants tiers embarqués, avec leurs propres licences : polices DM Sans et Plus Jakarta Sans (SIL OFL 1.1) ; données géographiques du filtre par distance (`lib/geo/data`) :
+## Confidentialité
 
-- `geo-fr.json.gz` (communes et départements français) : base de données mise à disposition sous [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Elle contient des informations issues du jeu « Contours administratifs » (Etalab, data.gouv.fr), disponible sous ODbL, à partir duquel geo.api.gouv.fr calcule les centres des communes (contours d'ADMIN EXPRESS, IGN, pour la métropole ; d'un jeu publié pour chacune pour la Polynésie française et la Nouvelle-Calédonie). Communes, codes et populations : INSEE ; codes postaux : La Poste (Licence Ouverte 2.0 pour leurs propres données). Données modifiées ; méthode de construction : [`scripts/build-geo.mjs`](scripts/build-geo.mjs). L'ODbL porte sur cette base, pas sur le code de JobScout (MIT).
-- `geo-world.json.gz` (villes et pays du monde) : villes et pays de GeoNames (CC BY 4.0, données modifiées), noms français des pays de l'INSEE (Licence Ouverte 2.0).
+Vos données (profil, CV, offres, documents générés, clés d'IA) restent dans le dossier `data/`, ignoré par git, et ne sortent de votre machine que vers les sites d'offres pendant un scan et vers le fournisseur d'IA que vous avez choisi ([détail](CONFIDENTIALITE.md)).
 
-Sources, dates, modifications et textes de licence : [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt).
+Le dépôt ne contient **aucune information personnelle** : les tests et les exemples utilisent un profil inventé, et les notes de travail personnelles restent hors du dépôt.
 
-Utilisation : [conditions générales d'utilisation](CGU.md). Données personnelles : [politique de confidentialité](CONFIDENTIALITE.md).
+## Licence et crédits
+
+Licence MIT : voir [`LICENSE`](LICENSE).
+
+Cette version est un fork de **[JobScout](https://github.com/latenightsbeats1208-pixel/jobscout)** (licence MIT), dont elle reprend le code, les guides et le travail de fond : anti-invention, couche IA multi-fournisseurs, relecture, score local, filtre par distance. Site et vidéos du projet d'origine : [latenightsbeats1208-pixel.github.io/jobscout](https://latenightsbeats1208-pixel.github.io/jobscout/).
+
+Composants tiers et données embarquées (polices sous SIL OFL 1.1, données géographiques sous ODbL et CC BY 4.0) : voir [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt). Utilisation : [conditions générales d'utilisation](CGU.md). Données personnelles : [politique de confidentialité](CONFIDENTIALITE.md). Les marques des sites d'offres appartiennent à leurs propriétaires ; JobScout n'est affilié à aucun d'eux.

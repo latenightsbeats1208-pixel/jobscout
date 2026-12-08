@@ -4,6 +4,7 @@ import zlib from "node:zlib";
 import { describe, expect, it } from "vitest";
 import {
   communeByCode,
+  geoGeneration,
   haversineKm,
   resolveHomeText,
   resolveOfferLocation,
@@ -258,19 +259,28 @@ describe("ville de l'utilisateur", () => {
     expect(suggestCommunes("")).toEqual([]);
     expect(suggestCommunes("lyon", 3)).toHaveLength(3);
   });
-  it("suggestCommunes est rapide (< 5 ms par requête, index prêts)", () => {
+  it("suggestCommunes reste instantané : base et index construits une seule fois, < 50 ms par requête", () => {
+    // Ce que le test doit attraper : une base géographique rechargée à chaque frappe
+    // (décompression, analyse et tri des 35 000 communes). Mesuré le 08/12/2026 sur un
+    // PC Windows : 200 à 400 ms par appel seul, 560 à 750 ms pendant la suite complète.
+    // Une requête normale coûte au plus 2 ms seule et 4,6 ms sous charge (meilleur de 20).
     suggestCommunes("x");
-    // Meilleur de 5 essais : la suite complète tourne en parallèle et un seul
-    // essai mesure surtout l'ordonnanceur.
-    for (const q of ["b", "sa", "saint", "boulogne", "92100", "st denis 93", "villeneuve d", "e"]) {
+    const generation = geoGeneration();
+    const queries = ["b", "sa", "saint", "boulogne", "92100", "st denis 93", "villeneuve d", "e"];
+    for (const q of queries) {
+      // Meilleur de 10 essais : la suite tourne en parallèle, un essai isolé mesure
+      // surtout l'ordonnanceur. 50 ms : imperceptible pendant la frappe, 10 fois le pire
+      // temps mesuré sous charge, au moins 4 fois moins qu'un rechargement de la base.
       let bestMs = Infinity;
-      for (let k = 0; k < 5; k++) {
+      for (let k = 0; k < 10; k++) {
         const t = performance.now();
         suggestCommunes(q);
         bestMs = Math.min(bestMs, performance.now() - t);
       }
-      expect(bestMs, q).toBeLessThan(5);
+      expect(bestMs, q).toBeLessThan(50);
     }
+    // Contrôle exact, indépendant de la charge : aucune requête n'a rechargé la base.
+    expect(geoGeneration()).toBe(generation);
   });
   it("communeByCode", () => {
     expect(communeByCode("75056")).toMatchObject({ label: "Paris (75)", lat: 48.8589, lng: 2.347 });

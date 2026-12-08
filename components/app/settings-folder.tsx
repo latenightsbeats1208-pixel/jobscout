@@ -63,12 +63,18 @@ export function SettingsFolder() {
     }
   }
 
+  // Le serveur ouvre le dossier enregistré : il n'accepte aucun chemin du client.
   async function openFolder() {
-    await fetch("/api/settings/open-folder", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ path: originalFolder }),
-    });
+    setError(null);
+    try {
+      const res = await fetch("/api/settings/open-folder", { method: "POST" });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setError(data?.error || `Impossible d'ouvrir le dossier (HTTP ${res.status}).`);
+      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Erreur réseau");
+    }
   }
 
   // API d'accès aux fichiers : seulement dans Chrome et Edge (absente de Safari et de

@@ -208,9 +208,11 @@ export async function generateCV(
 /**
  * Hard guards to keep the CV on a single page even if the model overshoots the prompt limits.
  * - Max 4 experiences (most recent first; the model already sorts but we re-sort defensively)
- * - Max 3 bullet points per experience
- * - Max 3 educations
- * - Summary trimmed to ~55 words
+ * - Max 4 bullet points per experience
+ * - Max 3 educations (most recent first), 2 bullet points each
+ * - Summary cut at 90 words
+ * - Max 25 skills, max 1 project with 3 bullet points
+ * (Valeurs vérifiées par tests/stage/caracterisation-generation.test.ts.)
  */
 function enforceAtsLimits(cv: GeneratedCV): GeneratedCV {
   const sortedExp = [...cv.sections.experiences].sort(compareRecentFirst);

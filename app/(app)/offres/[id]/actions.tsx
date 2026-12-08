@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { Check, FileText, Mail, MessageSquare, Download, Sparkles, FolderOpen, ArrowUpRight, BookmarkPlus, Send } from "lucide-react";
+import { Check, MessageSquare, Download, Sparkles, FolderOpen, ArrowUpRight, BookmarkPlus, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
@@ -27,12 +27,13 @@ const STATUS_LABELS: Record<string, string> = {
 // Les messages d'erreur IA renvoient à « Profil › Génération IA » : on y mène d'un clic.
 const AI_SETTINGS_HINT = /Génération IA/;
 
-async function openFolder(path: string) {
+/** Ouvre le dossier des documents de l'offre : le serveur le retrouve à partir de son identifiant. */
+async function openFolder(offreId: number) {
   try {
     await fetch("/api/settings/open-folder", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ path }),
+      body: JSON.stringify({ offreId }),
     });
   } catch {
     // best-effort — silently ignore
@@ -121,7 +122,7 @@ export function ActionsPanel({
       }));
       if (data.folder) {
         setFolder(data.folder);
-        openFolder(data.folder);
+        openFolder(offreId);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erreur réseau");
@@ -154,7 +155,7 @@ export function ActionsPanel({
       if (data.text) setMsgPreview({ text: data.text, length: data.length });
       if (data.folder) {
         setFolder(data.folder);
-        openFolder(data.folder);
+        openFolder(offreId);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Erreur réseau");
@@ -276,7 +277,6 @@ export function ActionsPanel({
         <div className="space-y-2 pt-1">
           {hasCV && (
             <DocRow
-              icon={<FileText className="h-5 w-5" />}
               label="CV"
               docxId={docs.cv_docx_id}
               pdfId={docs.cv_pdf_id}
@@ -284,7 +284,6 @@ export function ActionsPanel({
           )}
           {hasLM && (
             <DocRow
-              icon={<Mail className="h-5 w-5" />}
               label="Lettre de motivation"
               docxId={docs.lm_docx_id}
               pdfId={docs.lm_pdf_id}
@@ -292,7 +291,7 @@ export function ActionsPanel({
           )}
           {folder && (
             <button
-              onClick={() => openFolder(folder)}
+              onClick={() => openFolder(offreId)}
               className="w-full inline-flex items-center justify-center gap-1.5 text-small text-textSecondary hover:text-text py-1"
             >
               <FolderOpen className="h-3.5 w-3.5" />
@@ -373,13 +372,12 @@ export function ActionsPanel({
   );
 }
 
+/** Document généré : coche verte (comme une ligne d'action terminée) et liens Word / PDF. */
 function DocRow({
-  icon,
   label,
   docxId,
   pdfId,
 }: {
-  icon: React.ReactNode;
   label: string;
   docxId: number | null;
   pdfId: number | null;
